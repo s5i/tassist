@@ -67,6 +67,20 @@ func (s *Server) handleCamStatus(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(st)
 }
 
+func (s *Server) handleCamRebuild(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.cams == nil {
+		http.Error(w, "cams indexer not ready", http.StatusServiceUnavailable)
+		return
+	}
+	s.cams.RequestRebuildByHash()
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"ok":true}`))
+}
+
 func (s *Server) handleCamSearch(w http.ResponseWriter, r *http.Request) {
 	idx := s.camIndex()
 	if idx == nil {

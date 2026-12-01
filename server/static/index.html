@@ -220,8 +220,12 @@
                                     <input type="text" class="client-path-input" id="cams-setting-dat"
                                         placeholder="e.g. C:\Tibiantis\game\Tibiantis.dat">
                                 </label>
-                                <button type="button" class="btn client-paths-save-btn"
-                                    id="cams-settings-save">Save</button>
+                                <div class="cams-settings-actions">
+                                    <button type="button" class="btn client-paths-save-btn"
+                                        id="cams-settings-save">Save</button>
+                                    <button type="button" class="btn client-paths-save-btn"
+                                        id="cams-settings-rebuild">Force rebuild index</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -424,7 +428,8 @@
                 <li><strong>CAM directory</strong> is scanned for <code>.cam</code> files (e.g. <code>C:\Tibiantis\cam</code>).</li>
                 <li><strong>.dat file</strong> must match the client used to record the cams (e.g. <code>C:\Tibiantis\game\Tibiantis.dat</code>).</li>
                 <li>For Relic, replace <code>Tibiantis</code> with <code>TibiaRelic</code>.</li>
-                <li>The index is rebuilt periodically; new or changed files are parsed automatically.</li>
+                <li>The index is scanned periodically; new filenames are parsed automatically.</li>
+                <li><strong>Force rebuild index</strong> re-scans by content hash (skips hashes already indexed).</li>
             </ul>
         </section>
         <section id="help-cams-search" class="help-section">

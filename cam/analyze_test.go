@@ -72,6 +72,15 @@ func TestIndexSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	has, err := idx.HasBasename("cam1")
+	if err != nil || !has {
+		t.Fatalf("HasBasename(cam1)=%v err=%v", has, err)
+	}
+	has, err = idx.HasBasename("missing")
+	if err != nil || has {
+		t.Fatalf("HasBasename(missing)=%v err=%v", has, err)
+	}
+
 	recs, err := idx.Search([]string{"Demon", "Warlock"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)

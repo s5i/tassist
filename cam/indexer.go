@@ -15,6 +15,13 @@ import (
 
 const defaultRebuildInterval = 5 * time.Minute
 
+type rebuildMode int
+
+const (
+	rebuildByName rebuildMode = iota // skip if basename already indexed
+	rebuildByHash                    // skip if content hash already indexed
+)
+
 // Indexer scans a CAM directory, maintains a Badger index, and rebuilds periodically.
 type Indexer struct {
 	dataDir string
@@ -28,7 +35,7 @@ type Indexer struct {
 	status   IndexStatus
 	interval time.Duration
 
-	kick chan struct{}
+	kick chan rebuildMode
 }
 
 // NewIndexer creates an Indexer for the given server. Call Configure then Run.
@@ -37,11 +44,11 @@ func NewIndexer(dataDir, server string) *Indexer {
 		dataDir:  dataDir,
 		server:   server,
 		interval: defaultRebuildInterval,
-		kick:     make(chan struct{}, 1),
+		kick:     make(chan rebuildMode, 1),
 	}
 }
 
-// Configure updates CAM directory and .dat path. Triggers a rebuild.
+// Configure updates CAM directory and .dat path. Triggers a basename rebuild.
 func (ix *Indexer) Configure(camDir, datPath string) error {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
@@ -80,7 +87,7 @@ func (ix *Indexer) Configure(camDir, datPath string) error {
 	}
 
 	if changed {
-		ix.requestRebuildLocked()
+		ix.requestRebuildLocked(rebuildByName)
 	}
 	return nil
 }
@@ -116,24 +123,41 @@ func (ix *Indexer) Index() *Index {
 	return ix.index
 }
 
-// RequestRebuild asks the indexer to rescan soon.
+// RequestRebuild asks the indexer to rescan soon, skipping known basenames.
 func (ix *Indexer) RequestRebuild() {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
-	ix.requestRebuildLocked()
+	ix.requestRebuildLocked(rebuildByName)
 }
 
-func (ix *Indexer) requestRebuildLocked() {
+// RequestRebuildByHash asks for a manual rescan that skips only known content hashes.
+func (ix *Indexer) RequestRebuildByHash() {
+	ix.mu.Lock()
+	defer ix.mu.Unlock()
+	ix.requestRebuildLocked(rebuildByHash)
+}
+
+func (ix *Indexer) requestRebuildLocked(mode rebuildMode) {
 	select {
-	case ix.kick <- struct{}{}:
+	case ix.kick <- mode:
 	default:
+		// Coalesce: prefer a pending by-hash rebuild over by-name.
+		if mode == rebuildByHash {
+			select {
+			case <-ix.kick:
+			default:
+			}
+			select {
+			case ix.kick <- rebuildByHash:
+			default:
+			}
+		}
 	}
 }
 
 // Run periodically rebuilds the index until ctx is cancelled.
 func (ix *Indexer) Run(ctx context.Context) error {
-	// Initial rebuild.
-	ix.rebuild(ctx)
+	ix.rebuild(ctx, rebuildByName)
 
 	ticker := time.NewTicker(ix.interval)
 	defer ticker.Stop()
@@ -143,14 +167,14 @@ func (ix *Indexer) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			ix.rebuild(ctx)
-		case <-ix.kick:
-			ix.rebuild(ctx)
+			ix.rebuild(ctx, rebuildByName)
+		case mode := <-ix.kick:
+			ix.rebuild(ctx, mode)
 		}
 	}
 }
 
-func (ix *Indexer) rebuild(ctx context.Context) {
+func (ix *Indexer) rebuild(ctx context.Context, mode rebuildMode) {
 	ix.mu.Lock()
 	camDir := ix.camDir
 	datFile := ix.datFile
@@ -174,11 +198,26 @@ func (ix *Indexer) rebuild(ctx context.Context) {
 	ix.status = IndexStatus{Indexing: true, Total: len(entries), Done: 0}
 	ix.mu.Unlock()
 
-	seen := map[string]struct{}{}
+	seenHashes := map[string]struct{}{}
 	var indexed int
 	for _, path := range entries {
 		if ctx.Err() != nil {
 			break
+		}
+
+		base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+
+		if mode == rebuildByName {
+			has, err := idx.HasBasename(base)
+			if err != nil {
+				log.Printf("Cams: has basename %s: %v", base, err)
+				ix.bumpDone(len(entries))
+				continue
+			}
+			if has {
+				ix.bumpDone(len(entries))
+				continue
+			}
 		}
 
 		hash, err := HashFile(path)
@@ -187,25 +226,23 @@ func (ix *Indexer) rebuild(ctx context.Context) {
 			ix.bumpDone(len(entries))
 			continue
 		}
-		seen[hash] = struct{}{}
+		seenHashes[hash] = struct{}{}
 
-		has, err := idx.Has(hash)
-		if err != nil {
-			log.Printf("Cams: has %s: %v", hash, err)
-			ix.bumpDone(len(entries))
-			continue
-		}
-		if has {
-			// Refresh basename in case the file was renamed.
-			if rec, err := idx.Get(hash); err == nil && rec != nil {
-				base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-				if rec.Basename != base {
+		if mode == rebuildByHash {
+			has, err := idx.Has(hash)
+			if err != nil {
+				log.Printf("Cams: has %s: %v", hash, err)
+				ix.bumpDone(len(entries))
+				continue
+			}
+			if has {
+				if rec, err := idx.Get(hash); err == nil && rec != nil && rec.Basename != base {
 					rec.Basename = base
 					_ = idx.Put(rec)
 				}
+				ix.bumpDone(len(entries))
+				continue
 			}
-			ix.bumpDone(len(entries))
-			continue
 		}
 
 		rec, err := Analyze(path, datFile)
@@ -214,7 +251,7 @@ func (ix *Indexer) rebuild(ctx context.Context) {
 			ix.bumpDone(len(entries))
 			continue
 		}
-		rec.Basename = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		rec.Basename = base
 		if err := idx.Put(rec); err != nil {
 			log.Printf("Cams: store %s: %v", path, err)
 		} else {
@@ -223,12 +260,13 @@ func (ix *Indexer) rebuild(ctx context.Context) {
 		ix.bumpDone(len(entries))
 	}
 
-	// Drop records for files that disappeared.
-	all, err := idx.AllHashes()
-	if err == nil {
-		for _, h := range all {
-			if _, ok := seen[h]; !ok {
-				_ = idx.Delete(h)
+	if mode == rebuildByHash {
+		all, err := idx.AllHashes()
+		if err == nil {
+			for _, h := range all {
+				if _, ok := seenHashes[h]; !ok {
+					_ = idx.Delete(h)
+				}
 			}
 		}
 	}

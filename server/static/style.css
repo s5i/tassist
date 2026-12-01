@@ -1424,6 +1424,13 @@ body {
     font-size: .85rem;
 }
 
+.cams-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
 .cams-search-fields {
     display: flex;
     flex-direction: column;

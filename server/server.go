@@ -113,6 +113,7 @@ func New(dataDir, tmpDir string, accStorage *acc.Storage, expCache *exp.Cache, p
 	mux.HandleFunc("/api/settings/startup", s.handleStartupSettings)
 	mux.HandleFunc("/api/cams/settings", s.handleCamSettings)
 	mux.HandleFunc("/api/cams/status", s.handleCamStatus)
+	mux.HandleFunc("/api/cams/rebuild", s.handleCamRebuild)
 	mux.HandleFunc("/api/cams/search", s.handleCamSearch)
 	mux.HandleFunc("/api/cams/autocomplete", s.handleCamAutocomplete)
 	mux.HandleFunc("/api/cams/detail", s.handleCamDetail)

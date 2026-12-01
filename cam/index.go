@@ -14,6 +14,7 @@ import (
 
 const (
 	keyCamPrefix       = "cam/"
+	keyFilePrefix      = "file/" // basename -> hash
 	keyMonsterPrefix   = "idx/monster/"
 	keyNPCPrefix       = "idx/npc/"
 	keyPlayerPrefix    = "idx/player/"
@@ -51,6 +52,10 @@ func camKey(hash string) []byte {
 	return []byte(keyCamPrefix + hash)
 }
 
+func fileKey(basename string) []byte {
+	return []byte(keyFilePrefix + basename)
+}
+
 func idxKey(prefix, name, hash string) []byte {
 	return []byte(prefix + strings.ToLower(name) + "/" + hash)
 }
@@ -66,8 +71,40 @@ func (idx *Index) Put(rec *Record) error {
 			if err := idx.dropIndexes(txn, old); err != nil {
 				return err
 			}
+			if old.Basename != "" && old.Basename != rec.Basename {
+				if err := txn.Delete(fileKey(old.Basename)); err != nil && err != badger.ErrKeyNotFound {
+					return err
+				}
+			}
 		} else if err != nil && err != badger.ErrKeyNotFound {
 			return err
+		}
+
+		// Same basename with a different hash: drop the previous record.
+		if rec.Basename != "" {
+			if item, err := txn.Get(fileKey(rec.Basename)); err == nil {
+				var prevHash string
+				if err := item.Value(func(v []byte) error {
+					prevHash = string(v)
+					return nil
+				}); err != nil {
+					return err
+				}
+				if prevHash != "" && prevHash != rec.Hash {
+					if prev, err := idx.getInTxn(txn, prevHash); err == nil && prev != nil {
+						if err := idx.dropIndexes(txn, prev); err != nil {
+							return err
+						}
+					} else if err != nil && err != badger.ErrKeyNotFound {
+						return err
+					}
+					if err := txn.Delete(camKey(prevHash)); err != nil && err != badger.ErrKeyNotFound {
+						return err
+					}
+				}
+			} else if err != badger.ErrKeyNotFound {
+				return err
+			}
 		}
 
 		raw, err := json.Marshal(rec)
@@ -76,6 +113,11 @@ func (idx *Index) Put(rec *Record) error {
 		}
 		if err := txn.Set(camKey(rec.Hash), raw); err != nil {
 			return err
+		}
+		if rec.Basename != "" {
+			if err := txn.Set(fileKey(rec.Basename), []byte(rec.Hash)); err != nil {
+				return err
+			}
 		}
 		return idx.writeIndexes(txn, rec)
 	})
@@ -93,6 +135,22 @@ func (idx *Index) Delete(hash string) error {
 		}
 		if err := idx.dropIndexes(txn, old); err != nil {
 			return err
+		}
+		if old.Basename != "" {
+			if item, err := txn.Get(fileKey(old.Basename)); err == nil {
+				var mapped string
+				_ = item.Value(func(v []byte) error {
+					mapped = string(v)
+					return nil
+				})
+				if mapped == hash {
+					if err := txn.Delete(fileKey(old.Basename)); err != nil && err != badger.ErrKeyNotFound {
+						return err
+					}
+				}
+			} else if err != badger.ErrKeyNotFound {
+				return err
+			}
 		}
 		return txn.Delete(camKey(hash))
 	})
@@ -116,6 +174,24 @@ func (idx *Index) Get(hash string) (*Record, error) {
 func (idx *Index) Has(hash string) (bool, error) {
 	err := idx.db.View(func(txn *badger.Txn) error {
 		_, err := txn.Get(camKey(hash))
+		return err
+	})
+	if err == badger.ErrKeyNotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// HasBasename reports whether a CAM basename has already been indexed.
+func (idx *Index) HasBasename(basename string) (bool, error) {
+	if basename == "" {
+		return false, nil
+	}
+	err := idx.db.View(func(txn *badger.Txn) error {
+		_, err := txn.Get(fileKey(basename))
 		return err
 	})
 	if err == badger.ErrKeyNotFound {

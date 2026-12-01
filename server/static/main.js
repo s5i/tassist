@@ -2067,6 +2067,7 @@ const camsSettings = {
     },
     run: function () {
         document.getElementById('cams-settings-save').addEventListener('click', camsSettings.save);
+        document.getElementById('cams-settings-rebuild').addEventListener('click', camsSettings.rebuild);
         camsSettings.reload();
     },
     reload: async function () {
@@ -2102,6 +2103,15 @@ const camsSettings = {
             toast.msg('CAM search settings saved.');
         }
         cams.reload();
+        cams.pollStatus();
+    },
+    rebuild: async function () {
+        const r = await fetch('/api/cams/rebuild', { method: 'POST' });
+        if (!r.ok) {
+            toast.msg('Error: ' + await r.text());
+            return;
+        }
+        toast.msg('CAM index rebuild started.');
         cams.pollStatus();
     },
 };
