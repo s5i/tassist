@@ -32,7 +32,7 @@ func OpenIndex(dir string) (*Index, error) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return nil, err
 	}
-	opts := badger.DefaultOptions(dir).WithLogger(nil)
+	opts := badger.DefaultOptions(dir).WithLogger(nil).WithValueLogFileSize(1 << 24)
 	db, err := badger.Open(opts)
 	if err != nil {
 		return nil, err
