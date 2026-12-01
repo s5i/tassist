@@ -1,5 +1,9 @@
 # Changelog
 
+# v0.0.37 - 2026-12-01
+
+- CAM search: minor efficiency improvements.
+
 # v0.0.36 - 2026-12-01
 
 - New: added a "CAM search" tab.
