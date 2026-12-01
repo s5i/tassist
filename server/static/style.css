@@ -1404,3 +1404,243 @@ body {
 .startup-setting-row-disabled .startup-toggle-btn:disabled {
     cursor: not-allowed;
 }
+
+#tab-cams {
+    max-width: 900px;
+}
+
+.cams-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cams-status {
+    padding: 10px 14px;
+    background: #1e2a4a;
+    border: 1px solid #2a3a5c;
+    border-radius: 8px;
+    color: #c9d4f0;
+    font-size: .85rem;
+}
+
+.cams-search-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cams-search-label {
+    display: block;
+    font-size: .8rem;
+    color: #888;
+    margin-bottom: 6px;
+}
+
+.cams-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    margin-bottom: 6px;
+}
+
+.cams-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    background: #243056;
+    border: 1px solid #334675;
+    border-radius: 4px;
+    font-size: .8rem;
+    color: #e0e0e0;
+}
+
+.cams-chip-remove {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: .9rem;
+    line-height: 1;
+    padding: 0;
+}
+
+.cams-chip-remove:hover {
+    color: #e94560;
+}
+
+.cams-autocomplete-wrap {
+    position: relative;
+}
+
+.cams-search-input {
+    width: 100%;
+    background: #0f1528;
+    border: 1px solid #243056;
+    border-radius: 6px;
+    color: #e0e0e0;
+    font-family: inherit;
+    font-size: .9rem;
+    padding: 8px 10px;
+}
+
+.cams-search-input:focus {
+    outline: none;
+    border-color: #e94560;
+}
+
+.cams-suggest {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 5;
+    background: #121a31;
+    border: 1px solid #243056;
+    border-radius: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.cams-suggest-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    color: #e0e0e0;
+    font-family: inherit;
+    font-size: .85rem;
+    padding: 8px 10px;
+    cursor: pointer;
+}
+
+.cams-suggest-item:hover,
+.cams-suggest-item.cams-suggest-active {
+    background: rgba(233, 69, 96, 0.12);
+    color: #e94560;
+}
+
+.cams-results {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.cams-result-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #e0e0e0;
+    font-family: inherit;
+    font-size: .9rem;
+    padding: 10px 12px;
+    cursor: pointer;
+}
+
+.cams-result-row:hover {
+    border-color: #334675;
+    background: rgba(233, 69, 96, 0.08);
+}
+
+.cams-result-name {
+    font-weight: 600;
+}
+
+.cams-result-meta {
+    color: #888;
+    font-size: .8rem;
+}
+
+.cams-empty {
+    color: #666;
+    font-size: .85rem;
+    padding: 8px 2px;
+}
+
+.cams-detail-prompt {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 40;
+    padding: 16px;
+}
+
+.cams-detail-prompt.cams-detail-visible {
+    display: flex;
+}
+
+.cams-detail-panel {
+    width: min(520px, 100%);
+    max-height: min(80vh, 700px);
+    overflow-y: auto;
+    background: #121a31;
+    border: 1px solid #243056;
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cams-detail-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #e94560;
+}
+
+.cams-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: .9rem;
+}
+
+.cams-detail-section-title {
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    color: #888;
+    margin-bottom: 4px;
+}
+
+.cams-detail-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cams-detail-tag {
+    padding: 3px 8px;
+    background: #1e2a4a;
+    border-radius: 4px;
+    font-size: .8rem;
+}
+
+.cams-detail-kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+}
+
+.cams-detail-kv .cams-detail-pos {
+    color: #53d769;
+}
+
+.cams-detail-kv .cams-detail-neg {
+    color: #e94560;
+}

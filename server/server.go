@@ -25,6 +25,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/s5i/tassist/acc"
+	"github.com/s5i/tassist/cam"
 	"github.com/s5i/tassist/exp"
 	"github.com/s5i/tassist/hotkey"
 	"github.com/s5i/tassist/loot"
@@ -49,7 +50,7 @@ func BaseURL() string {
 	return "http://" + ListenAddr
 }
 
-func New(dataDir, tmpDir string, accStorage *acc.Storage, expCache *exp.Cache, pinger *ping.Pinger, online *online.Online, version string, stStorage *settings.Storage, tmStorage *timer.Storage, lootSvc *loot.Service, lootStorage *loot.Storage, hkStorage *hotkey.Storage) (*Server, error) {
+func New(dataDir, tmpDir string, accStorage *acc.Storage, expCache *exp.Cache, pinger *ping.Pinger, online *online.Online, version string, stStorage *settings.Storage, tmStorage *timer.Storage, lootSvc *loot.Service, lootStorage *loot.Storage, hkStorage *hotkey.Storage, cams *cam.Indexer) (*Server, error) {
 	s := &Server{
 		dataDir:     dataDir,
 		tmpDir:      tmpDir,
@@ -63,6 +64,7 @@ func New(dataDir, tmpDir string, accStorage *acc.Storage, expCache *exp.Cache, p
 		loot:        lootSvc,
 		lootStorage: lootStorage,
 		hkStorage:   hkStorage,
+		cams:        cams,
 	}
 
 	mux := http.NewServeMux()
@@ -109,6 +111,11 @@ func New(dataDir, tmpDir string, accStorage *acc.Storage, expCache *exp.Cache, p
 	mux.HandleFunc("/api/hotkeys/detail", s.handleHotkeysDetail)
 	mux.HandleFunc("/api/settings/client-paths", s.handleClientPaths)
 	mux.HandleFunc("/api/settings/startup", s.handleStartupSettings)
+	mux.HandleFunc("/api/cams/settings", s.handleCamSettings)
+	mux.HandleFunc("/api/cams/status", s.handleCamStatus)
+	mux.HandleFunc("/api/cams/search", s.handleCamSearch)
+	mux.HandleFunc("/api/cams/autocomplete", s.handleCamAutocomplete)
+	mux.HandleFunc("/api/cams/detail", s.handleCamDetail)
 	s.mux = mux
 
 	return s, nil
@@ -161,6 +168,7 @@ type Server struct {
 	loot        *loot.Service
 	lootStorage *loot.Storage
 	hkStorage   *hotkey.Storage
+	cams        *cam.Indexer
 
 	srv *http.Server
 	mux *http.ServeMux

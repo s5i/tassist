@@ -1739,6 +1739,373 @@ const clientPaths = {
     },
 };
 
+const cams = {
+    terms: { monsters: [], npcs: [], players: [] },
+    suggestIdx: -1,
+    pollTimer: null,
+    run: function () {
+        ['monsters', 'npcs', 'players'].forEach((kind) => {
+            const input = document.getElementById('cams-input-' + kind);
+            input.addEventListener('input', () => cams.onInput(kind));
+            input.addEventListener('keydown', (ev) => cams.onKey(ev, kind));
+            input.addEventListener('blur', () => setTimeout(() => cams.hideSuggest(kind), 150));
+        });
+        document.getElementById('cams-detail-close').addEventListener('click', cams.hideDetail);
+        document.getElementById('cams-detail-prompt').addEventListener('click', (ev) => {
+            if (ev.target.id === 'cams-detail-prompt') cams.hideDetail();
+        });
+        document.querySelector('.tab-btn[data-tab="cams"]').addEventListener('click', () => {
+            cams.reload();
+            cams.startPoll();
+        });
+        cams.reload();
+        cams.startPoll();
+    },
+    startPoll: function () {
+        if (cams.pollTimer) return;
+        cams.pollTimer = setInterval(cams.pollStatus, 2000);
+        cams.pollStatus();
+    },
+    pollStatus: async function () {
+        const resp = await fetch('/api/cams/status');
+        if (!resp.ok) return;
+        const st = await resp.json();
+        const el = document.getElementById('cams-status');
+        if (st.indexing) {
+            el.hidden = false;
+            el.textContent = st.message || `Indexing CAM files: ${st.remaining} / ${st.total} remaining…`;
+        } else if (st.error) {
+            el.hidden = false;
+            el.textContent = st.error;
+        } else {
+            el.hidden = true;
+            el.textContent = '';
+        }
+    },
+    reload: async function () {
+        await cams.search();
+    },
+    search: async function () {
+        const params = new URLSearchParams();
+        if (cams.terms.monsters.length) params.set('monsters', cams.terms.monsters.join(','));
+        if (cams.terms.npcs.length) params.set('npcs', cams.terms.npcs.join(','));
+        if (cams.terms.players.length) params.set('players', cams.terms.players.join(','));
+        const resp = await fetch('/api/cams/search?' + params.toString());
+        const el = document.getElementById('cams-results');
+        if (!resp.ok) {
+            el.innerHTML = '<div class="cams-empty">Search failed.</div>';
+            return;
+        }
+        const rows = await resp.json();
+        el.innerHTML = '';
+        if (!rows.length) {
+            el.innerHTML = '<div class="cams-empty">No matching cams.</div>';
+            return;
+        }
+        rows.forEach((row) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cams-result-row';
+            btn.addEventListener('click', () => cams.showDetail(row.hash));
+            const left = document.createElement('div');
+            const name = document.createElement('div');
+            name.className = 'cams-result-name';
+            name.textContent = row.basename;
+            const sub = document.createElement('div');
+            sub.className = 'cams-result-meta';
+            sub.textContent = row.character || '(unknown)';
+            left.appendChild(name);
+            left.appendChild(sub);
+            const right = document.createElement('div');
+            right.className = 'cams-result-meta';
+            right.textContent = cams.fmtDuration(row.duration_sec);
+            btn.appendChild(left);
+            btn.appendChild(right);
+            el.appendChild(btn);
+        });
+    },
+    onInput: async function (kind) {
+        const input = document.getElementById('cams-input-' + kind);
+        const q = input.value.trim();
+        cams.suggestIdx = -1;
+        if (!q) {
+            cams.hideSuggest(kind);
+            return;
+        }
+        const resp = await fetch(`/api/cams/autocomplete?type=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`);
+        if (!resp.ok) return;
+        const names = await resp.json();
+        cams.renderSuggest(kind, names.filter((n) => !cams.terms[kind].some((t) => t.toLowerCase() === n.toLowerCase())));
+    },
+    renderSuggest: function (kind, names) {
+        const box = document.getElementById('cams-suggest-' + kind);
+        box.innerHTML = '';
+        if (!names.length) {
+            box.hidden = true;
+            return;
+        }
+        names.forEach((name, i) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cams-suggest-item';
+            btn.textContent = name;
+            btn.addEventListener('mousedown', (ev) => {
+                ev.preventDefault();
+                cams.addTerm(kind, name);
+            });
+            box.appendChild(btn);
+        });
+        box.hidden = false;
+    },
+    hideSuggest: function (kind) {
+        const box = document.getElementById('cams-suggest-' + kind);
+        box.hidden = true;
+        box.innerHTML = '';
+        cams.suggestIdx = -1;
+    },
+    onKey: function (ev, kind) {
+        const box = document.getElementById('cams-suggest-' + kind);
+        const items = [...box.querySelectorAll('.cams-suggest-item')];
+        if (ev.key === 'ArrowDown' && items.length) {
+            ev.preventDefault();
+            cams.suggestIdx = Math.min(cams.suggestIdx + 1, items.length - 1);
+            items.forEach((el, i) => el.classList.toggle('cams-suggest-active', i === cams.suggestIdx));
+            return;
+        }
+        if (ev.key === 'ArrowUp' && items.length) {
+            ev.preventDefault();
+            cams.suggestIdx = Math.max(cams.suggestIdx - 1, 0);
+            items.forEach((el, i) => el.classList.toggle('cams-suggest-active', i === cams.suggestIdx));
+            return;
+        }
+        if (ev.key === 'Enter') {
+            ev.preventDefault();
+            if (cams.suggestIdx >= 0 && items[cams.suggestIdx]) {
+                cams.addTerm(kind, items[cams.suggestIdx].textContent);
+            } else {
+                const v = document.getElementById('cams-input-' + kind).value.trim();
+                if (v) cams.addTerm(kind, v);
+            }
+            return;
+        }
+        if (ev.key === 'Escape') {
+            cams.hideSuggest(kind);
+            return;
+        }
+        if (ev.key === 'Backspace' && !document.getElementById('cams-input-' + kind).value) {
+            if (cams.terms[kind].length) {
+                cams.terms[kind].pop();
+                cams.renderChips(kind);
+                cams.search();
+            }
+        }
+    },
+    addTerm: function (kind, name) {
+        if (!name) return;
+        if (cams.terms[kind].some((t) => t.toLowerCase() === name.toLowerCase())) {
+            document.getElementById('cams-input-' + kind).value = '';
+            cams.hideSuggest(kind);
+            return;
+        }
+        cams.terms[kind].push(name);
+        document.getElementById('cams-input-' + kind).value = '';
+        cams.hideSuggest(kind);
+        cams.renderChips(kind);
+        cams.search();
+    },
+    removeTerm: function (kind, name) {
+        cams.terms[kind] = cams.terms[kind].filter((t) => t !== name);
+        cams.renderChips(kind);
+        cams.search();
+    },
+    renderChips: function (kind) {
+        const el = document.getElementById('cams-chips-' + kind);
+        el.innerHTML = '';
+        cams.terms[kind].forEach((name) => {
+            const chip = document.createElement('span');
+            chip.className = 'cams-chip';
+            chip.textContent = name;
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'cams-chip-remove';
+            rm.textContent = '×';
+            rm.addEventListener('click', () => cams.removeTerm(kind, name));
+            chip.appendChild(rm);
+            el.appendChild(chip);
+        });
+    },
+    showDetail: async function (hash) {
+        const resp = await fetch('/api/cams/detail?hash=' + encodeURIComponent(hash));
+        if (!resp.ok) {
+            toast.msg('Failed to load cam details.');
+            return;
+        }
+        const d = await resp.json();
+        document.getElementById('cams-detail-title').textContent = d.basename;
+        const body = document.getElementById('cams-detail-body');
+        body.innerHTML = '';
+
+        const meta = document.createElement('div');
+        meta.appendChild(cams.kv('Character', d.character || '(unknown)'));
+        meta.appendChild(cams.kv('Duration', cams.fmtDuration(d.duration_sec)));
+        body.appendChild(meta);
+
+        const gains = [];
+        if (d.exp_gained) gains.push(cams.kvSigned('Experience', d.exp_gained));
+        if (d.ml_gained) gains.push(cams.kvSigned('Magic Level', d.ml_gained));
+        if (d.skills) {
+            Object.keys(d.skills).sort().forEach((skill) => {
+                gains.push(cams.kvSigned(skill, d.skills[skill]));
+            });
+        }
+        if (gains.length) {
+            body.appendChild(cams.section('Gains', gains));
+        }
+
+        body.appendChild(cams.monsterTagsSection(d.monsters));
+        body.appendChild(cams.tagsSection('NPCs seen', d.npcs));
+        body.appendChild(cams.tagsSection('Players seen', d.players));
+
+        document.getElementById('cams-detail-prompt').classList.add('cams-detail-visible');
+    },
+    hideDetail: function () {
+        document.getElementById('cams-detail-prompt').classList.remove('cams-detail-visible');
+    },
+    kv: function (k, v) {
+        const row = document.createElement('div');
+        row.className = 'cams-detail-kv';
+        const left = document.createElement('span');
+        left.textContent = k;
+        const right = document.createElement('span');
+        right.textContent = v;
+        row.appendChild(left);
+        row.appendChild(right);
+        return row;
+    },
+    kvSigned: function (k, n) {
+        const row = cams.kv(k, cams.fmtSigned(n));
+        row.querySelector('span:last-child').classList.add(n < 0 ? 'cams-detail-neg' : 'cams-detail-pos');
+        return row;
+    },
+    section: function (title, nodes) {
+        const wrap = document.createElement('div');
+        const h = document.createElement('div');
+        h.className = 'cams-detail-section-title';
+        h.textContent = title;
+        wrap.appendChild(h);
+        nodes.forEach((n) => wrap.appendChild(n));
+        return wrap;
+    },
+    monsterTagsSection: function (items) {
+        const wrap = document.createElement('div');
+        const h = document.createElement('div');
+        h.className = 'cams-detail-section-title';
+        h.textContent = 'Monsters seen';
+        wrap.appendChild(h);
+        if (!items || !items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'cams-empty';
+            empty.textContent = 'None';
+            wrap.appendChild(empty);
+            return wrap;
+        }
+        const list = document.createElement('div');
+        list.className = 'cams-detail-list';
+        items.forEach((entry) => {
+            const tag = document.createElement('span');
+            tag.className = 'cams-detail-tag';
+            tag.textContent = entry.count > 1 ? `${entry.name} ×${entry.count}` : entry.name;
+            list.appendChild(tag);
+        });
+        wrap.appendChild(list);
+        return wrap;
+    },
+    tagsSection: function (title, items) {
+        const wrap = document.createElement('div');
+        const h = document.createElement('div');
+        h.className = 'cams-detail-section-title';
+        h.textContent = title;
+        wrap.appendChild(h);
+        if (!items || !items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'cams-empty';
+            empty.textContent = 'None';
+            wrap.appendChild(empty);
+            return wrap;
+        }
+        const list = document.createElement('div');
+        list.className = 'cams-detail-list';
+        items.forEach((name) => {
+            const tag = document.createElement('span');
+            tag.className = 'cams-detail-tag';
+            tag.textContent = name;
+            list.appendChild(tag);
+        });
+        wrap.appendChild(list);
+        return wrap;
+    },
+    fmtDuration: function (sec) {
+        sec = Number(sec) || 0;
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return `${h}h ${m}m`;
+        if (m > 0) return `${m}m ${s}s`;
+        return `${s}s`;
+    },
+    fmtSigned: function (n) {
+        n = Number(n) || 0;
+        const abs = Math.abs(n).toLocaleString();
+        return (n < 0 ? '−' : '+') + abs;
+    },
+};
+
+const camsSettings = {
+    placeholders: {
+        tibiantis: { dir: 'e.g. C:\\Tibiantis\\cam', dat: 'e.g. C:\\Tibiantis\\game\\Tibiantis.dat' },
+        relic: { dir: 'e.g. C:\\TibiaRelic\\cam', dat: 'e.g. C:\\TibiaRelic\\game\\TibiaRelic.dat' },
+    },
+    run: function () {
+        document.getElementById('cams-settings-save').addEventListener('click', camsSettings.save);
+        camsSettings.reload();
+    },
+    reload: async function () {
+        const resp = await fetch('/api/cams/settings');
+        if (!resp.ok) return;
+        const d = await resp.json();
+        const hints = camsSettings.placeholders[d.server] || camsSettings.placeholders.tibiantis;
+        const dirInput = document.getElementById('cams-setting-dir');
+        const datInput = document.getElementById('cams-setting-dat');
+        dirInput.placeholder = hints.dir;
+        datInput.placeholder = hints.dat;
+        dirInput.value = d.dir || '';
+        datInput.value = d.dat || '';
+    },
+    save: async function () {
+        const payload = {
+            dir: document.getElementById('cams-setting-dir').value.trim(),
+            dat: document.getElementById('cams-setting-dat').value.trim(),
+        };
+        const r = await fetch('/api/cams/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        if (!r.ok) {
+            toast.msg('Error: ' + await r.text());
+            return;
+        }
+        const d = await r.json();
+        if (d.error) {
+            toast.msg('Saved, but: ' + d.error);
+        } else {
+            toast.msg('CAM search settings saved.');
+        }
+        cams.reload();
+        cams.pollStatus();
+    },
+};
+
 tabs.run();
 containerHelp.run();
 settingsNav.run();
@@ -1746,6 +2113,8 @@ preset.run();
 startupSettings.run();
 updaterSettings.run();
 clientPaths.run();
+camsSettings.run();
+cams.run();
 version.run();
 update.run();
 exp.run();

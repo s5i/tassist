@@ -65,3 +65,9 @@ type OnlineSource struct {
 	ServerCookie     string
 	ServerTypeCookie string
 }
+
+// CamPaths holds per-server paths used by the Cams tab.
+type CamPaths struct {
+	Dir string `yaml:"dir,omitempty" json:"dir"`
+	Dat string `yaml:"dat,omitempty" json:"dat"`
+}

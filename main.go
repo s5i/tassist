@@ -14,6 +14,7 @@ import (
 
 	"github.com/s5i/goutil/version"
 	"github.com/s5i/tassist/acc"
+	"github.com/s5i/tassist/cam"
 	"github.com/s5i/tassist/exp"
 	"github.com/s5i/tassist/hotkey"
 	"github.com/s5i/tassist/instance"
@@ -143,7 +144,14 @@ func mainErr() (retErr error) {
 		return err
 	}
 
-	srv, err := server.New(*dir, *tmpDir, accStorage, expCache, pinger, online, ver, stStorage, tmStorage, loot.NewService(), lootStorage, hkStorage)
+	camsIndexer := cam.NewIndexer(*dir, stStorage.Preset().Server)
+	camPaths := stStorage.CamPaths(stStorage.Preset().Server)
+	if err := camsIndexer.Configure(camPaths.Dir, camPaths.Dat); err != nil {
+		log.Printf("cams.Configure() failed: %v", err)
+	}
+	defer camsIndexer.Close()
+
+	srv, err := server.New(*dir, *tmpDir, accStorage, expCache, pinger, online, ver, stStorage, tmStorage, loot.NewService(), lootStorage, hkStorage, camsIndexer)
 	if err != nil {
 		log.Printf("server.New() failed: %v", err)
 		return err
@@ -153,6 +161,11 @@ func mainErr() (retErr error) {
 	eg.Go(func() error {
 		defer logPanic()
 		return expCache.Run(ctx)
+	})
+
+	eg.Go(func() error {
+		defer logPanic()
+		return camsIndexer.Run(ctx)
 	})
 
 	eg.Go(func() error {

@@ -22,12 +22,13 @@ type Storage struct {
 }
 
 type StoredSettings struct {
-	Preset               string            `yaml:"preset"`
-	UpdaterMode          string            `yaml:"updater_mode,omitempty"`
-	SkipVersion          string            `yaml:"skip_version,omitempty"`
-	ClientPaths          map[string]string `yaml:"client_paths,omitempty"`
-	RunOnStartup         bool              `yaml:"run_on_startup,omitempty"`
-	OpenBrowserOnStartup *bool             `yaml:"open_browser_on_startup,omitempty"`
+	Preset               string               `yaml:"preset"`
+	UpdaterMode          string               `yaml:"updater_mode,omitempty"`
+	SkipVersion          string               `yaml:"skip_version,omitempty"`
+	ClientPaths          map[string]string    `yaml:"client_paths,omitempty"`
+	CamPaths             map[string]*CamPaths `yaml:"cam_paths,omitempty"`
+	RunOnStartup         bool                 `yaml:"run_on_startup,omitempty"`
+	OpenBrowserOnStartup *bool                `yaml:"open_browser_on_startup,omitempty"`
 }
 
 func New(dir string) (*Storage, error) {
@@ -121,6 +122,29 @@ func (s *Storage) SetClientPath(world, path string) error {
 		delete(s.stored.ClientPaths, world)
 	} else {
 		s.stored.ClientPaths[world] = path
+	}
+	return s.save()
+}
+
+func (s *Storage) CamPaths(server string) CamPaths {
+	if s.stored.CamPaths == nil {
+		return CamPaths{}
+	}
+	p := s.stored.CamPaths[server]
+	if p == nil {
+		return CamPaths{}
+	}
+	return *p
+}
+
+func (s *Storage) SetCamPaths(server string, paths CamPaths) error {
+	if s.stored.CamPaths == nil {
+		s.stored.CamPaths = make(map[string]*CamPaths)
+	}
+	if paths.Dir == "" && paths.Dat == "" {
+		delete(s.stored.CamPaths, server)
+	} else {
+		s.stored.CamPaths[server] = &CamPaths{Dir: paths.Dir, Dat: paths.Dat}
 	}
 	return s.save()
 }

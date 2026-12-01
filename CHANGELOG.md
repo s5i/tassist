@@ -1,5 +1,9 @@
 # Changelog
 
+# v0.0.36 - 2026-12-01
+
+- New: added a "CAM search" tab.
+
 # v0.0.35 - 2026-10-15
 
 - Startup: fixed a bug where a stale PID file would prevent TAssistant from launching.

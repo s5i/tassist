@@ -15,6 +15,7 @@
             <button class="tab-btn" data-tab="timers">Timers</button>
             <button class="tab-btn" data-tab="accounts">Accounts</button>
             <button class="tab-btn" data-tab="hotkeys">Hotkeys</button>
+            <button class="tab-btn" data-tab="cams">CAM search</button>
             <button class="tab-btn" data-tab="settings">Settings</button>
             <button class="tab-btn" data-tab="help">Issues?</button>
         </div>
@@ -139,12 +140,55 @@
             </div>
         </div>
 
+        <div id="tab-cams" class="tab-panel">
+            <div class="cams-layout">
+                <div id="cams-status" class="cams-status" hidden></div>
+                <div id="cams-search-container" class="container" data-help="cams-search">
+                    <div class="container-title">Search</div>
+                    <div class="cams-search-fields">
+                        <div class="cams-search-field" data-kind="monsters">
+                            <label class="cams-search-label">Monsters</label>
+                            <div class="cams-chips" id="cams-chips-monsters"></div>
+                            <div class="cams-autocomplete-wrap">
+                                <input type="text" class="cams-search-input" id="cams-input-monsters"
+                                    placeholder="Add monster…" autocomplete="off">
+                                <div class="cams-suggest" id="cams-suggest-monsters" hidden></div>
+                            </div>
+                        </div>
+                        <div class="cams-search-field" data-kind="npcs">
+                            <label class="cams-search-label">NPCs</label>
+                            <div class="cams-chips" id="cams-chips-npcs"></div>
+                            <div class="cams-autocomplete-wrap">
+                                <input type="text" class="cams-search-input" id="cams-input-npcs"
+                                    placeholder="Add NPC…" autocomplete="off">
+                                <div class="cams-suggest" id="cams-suggest-npcs" hidden></div>
+                            </div>
+                        </div>
+                        <div class="cams-search-field" data-kind="players">
+                            <label class="cams-search-label">Players</label>
+                            <div class="cams-chips" id="cams-chips-players"></div>
+                            <div class="cams-autocomplete-wrap">
+                                <input type="text" class="cams-search-input" id="cams-input-players"
+                                    placeholder="Add player…" autocomplete="off">
+                                <div class="cams-suggest" id="cams-suggest-players" hidden></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="cams-results-container" class="container" data-help="cams-results">
+                    <div class="container-title">Results</div>
+                    <div id="cams-results" class="cams-results"></div>
+                </div>
+            </div>
+        </div>
+
         <div id="tab-settings" class="tab-panel">
             <div class="settings-layout">
                 <nav class="settings-nav">
                     <button type="button" class="settings-nav-item settings-nav-active" data-settings="preset">World
                         presets</button>
                     <button type="button" class="settings-nav-item" data-settings="client-paths">Client paths</button>
+                    <button type="button" class="settings-nav-item" data-settings="cams">CAM search</button>
                     <button type="button" class="settings-nav-item" data-settings="startup">Autostart</button>
                     <button type="button" class="settings-nav-item" data-settings="updater">Updater</button>
                     <button type="button" class="settings-nav-item" data-settings="loot-prices">Loot prices</button>
@@ -160,6 +204,25 @@
                         <div id="client-paths-container" class="container" data-help="client-paths">
                             <div class="container-title">Client Paths</div>
                             <div id="client-paths-form" class="client-paths-form"></div>
+                        </div>
+                    </div>
+                    <div id="settings-panel-cams" class="settings-panel">
+                        <div id="cams-settings-container" class="container" data-help="cams-settings">
+                            <div class="container-title">CAM search</div>
+                            <div id="cams-settings-form" class="client-paths-form">
+                                <label class="client-path-label">
+                                    <span>CAM directory</span>
+                                    <input type="text" class="client-path-input" id="cams-setting-dir"
+                                        placeholder="e.g. C:\Tibiantis\cam">
+                                </label>
+                                <label class="client-path-label">
+                                    <span>.dat file</span>
+                                    <input type="text" class="client-path-input" id="cams-setting-dat"
+                                        placeholder="e.g. C:\Tibiantis\game\Tibiantis.dat">
+                                </label>
+                                <button type="button" class="btn client-paths-save-btn"
+                                    id="cams-settings-save">Save</button>
+                            </div>
                         </div>
                     </div>
                     <div id="settings-panel-startup" class="settings-panel">
@@ -355,6 +418,27 @@
                 <li>Relic path is used for the Relic preset.</li>
             </ul>
         </section>
+        <section id="help-cams-settings" class="help-section">
+            <ul>
+                <li>Paths are stored per server (Tibiantis / Relic).</li>
+                <li><strong>CAM directory</strong> is scanned for <code>.cam</code> files (e.g. <code>C:\Tibiantis\cam</code>).</li>
+                <li><strong>.dat file</strong> must match the client used to record the cams (e.g. <code>C:\Tibiantis\game\Tibiantis.dat</code>).</li>
+                <li>For Relic, replace <code>Tibiantis</code> with <code>TibiaRelic</code>.</li>
+                <li>The index is rebuilt periodically; new or changed files are parsed automatically.</li>
+            </ul>
+        </section>
+        <section id="help-cams-search" class="help-section">
+            <ul>
+                <li>Each criterion has its own search bar with autocomplete.</li>
+                <li>Add multiple terms per criterion; results must match <em>all</em> of them (AND).</li>
+                <li>Click a result to view experience/skill gains and creatures seen.</li>
+            </ul>
+        </section>
+        <section id="help-cams-results" class="help-section">
+            <ul>
+                <li>Cams are listed by file basename; the index tracks them by content hash.</li>
+            </ul>
+        </section>
         <section id="help-startup" class="help-section">
             <ul>
                 <li><strong>Launch on Windows startup</strong> registers TAssistant in the Windows login startup list.</li>
@@ -406,6 +490,14 @@
                     later</button>
 
             </div>
+        </div>
+    </div>
+
+    <div id="cams-detail-prompt" class="cams-detail-prompt">
+        <div class="cams-detail-panel">
+            <div id="cams-detail-title" class="cams-detail-title"></div>
+            <div id="cams-detail-body" class="cams-detail-body"></div>
+            <button id="cams-detail-close" type="button" class="btn">Close</button>
         </div>
     </div>
 
