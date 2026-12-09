@@ -22,13 +22,14 @@ type Storage struct {
 }
 
 type StoredSettings struct {
-	Preset               string               `yaml:"preset"`
-	UpdaterMode          string               `yaml:"updater_mode,omitempty"`
-	SkipVersion          string               `yaml:"skip_version,omitempty"`
-	ClientPaths          map[string]string    `yaml:"client_paths,omitempty"`
-	CamPaths             map[string]*CamPaths `yaml:"cam_paths,omitempty"`
-	RunOnStartup         bool                 `yaml:"run_on_startup,omitempty"`
-	OpenBrowserOnStartup *bool                `yaml:"open_browser_on_startup,omitempty"`
+	Preset                   string               `yaml:"preset"`
+	UpdaterMode              string               `yaml:"updater_mode,omitempty"`
+	SkipVersion              string               `yaml:"skip_version,omitempty"`
+	ClientPaths              map[string]string    `yaml:"client_paths,omitempty"`
+	CamPaths                 map[string]*CamPaths `yaml:"cam_paths,omitempty"`
+	RunOnStartup             bool                 `yaml:"run_on_startup,omitempty"`
+	OpenBrowserOnStartup     *bool                `yaml:"open_browser_on_startup,omitempty"`
+	AutoUnpauseOnExpIncrease bool                 `yaml:"auto_unpause_on_exp_increase,omitempty"`
 }
 
 func New(dir string) (*Storage, error) {
@@ -172,6 +173,15 @@ func (s *Storage) SetStartupSettings(runOnStartup, openBrowserOnStartup bool) er
 	s.stored.RunOnStartup = runOnStartup
 	v := openBrowserOnStartup
 	s.stored.OpenBrowserOnStartup = &v
+	return s.save()
+}
+
+func (s *Storage) AutoUnpauseOnExpIncrease() bool {
+	return s.stored.AutoUnpauseOnExpIncrease
+}
+
+func (s *Storage) SetAutoUnpauseOnExpIncrease(v bool) error {
+	s.stored.AutoUnpauseOnExpIncrease = v
 	return s.save()
 }
 

@@ -34,6 +34,7 @@ func NewCache(tmpDir string, stStorage *settings.Storage) (*Cache, error) {
 
 	return &Cache{
 		reader:       r,
+		stStorage:    stStorage,
 		samplePeriod: time.Second,
 	}, nil
 }
@@ -65,12 +66,7 @@ func (c *Cache) Pause() {
 	}
 
 	c.paused = true
-	if c.lastSample != nil && c.startSample != nil {
-		c.stashedExp += c.lastSample.exp - c.startSample.exp
-		c.stashedDur += c.lastSample.t.Sub(c.startSample.t)
-	}
-	c.lastSample = nil
-	c.startSample = nil
+	c.stashSession()
 }
 
 func (c *Cache) Unpause() {
@@ -102,16 +98,18 @@ func (c *Cache) Stats() CacheStats {
 		Paused:  c.paused,
 	}
 
+	if c.hasLatest {
+		s.TotalExp = c.latestExp
+		s.Level = c.level
+		s.RemainingExp = c.nextLevelExp - c.latestExp
+	}
+
 	dExp := c.stashedExp
 	dDur := c.stashedDur
 
-	if c.lastSample != nil {
+	if c.lastSample != nil && c.startSample != nil {
 		dExp += c.lastSample.exp - c.startSample.exp
 		dDur += c.lastSample.t.Sub(c.startSample.t)
-
-		s.TotalExp = c.lastSample.exp
-		s.Level = c.level
-		s.RemainingExp = c.nextLevelExp - c.lastSample.exp
 	}
 
 	dDur = dDur.Truncate(time.Second)
@@ -141,12 +139,16 @@ func (c *Cache) Run(ctx context.Context) error {
 }
 
 type Cache struct {
-	reader *Reader
-	mu     sync.Mutex
+	reader    *Reader
+	stStorage *settings.Storage
+	mu        sync.Mutex
 
 	startSample  *sample
 	lastSample   *sample
 	samplePeriod time.Duration
+
+	latestExp int
+	hasLatest bool
 
 	stashedExp int
 	stashedDur time.Duration
@@ -160,7 +162,7 @@ type Cache struct {
 
 func (c *Cache) maybeGrabSample() {
 	c.mu.Lock()
-	shouldSample := c.running && !c.paused
+	shouldSample := c.running
 	c.mu.Unlock()
 
 	if !shouldSample {
@@ -179,9 +181,26 @@ func (c *Cache) maybeGrabSample() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	// We might've stopped or paused during the read. Check again.
-	shouldSample = c.running && !c.paused
-	if !shouldSample {
+	// We might've stopped during the read. Check again.
+	if !c.running {
+		return
+	}
+
+	prevExp := c.latestExp
+	hadLatest := c.hasLatest
+
+	c.updateLevel(exp)
+	c.latestExp = exp
+	c.hasLatest = true
+
+	if c.paused {
+		if c.stStorage.AutoUnpauseOnExpIncrease() && hadLatest && exp > prevExp {
+			log.Printf("Exp session auto-unpaused (experience increased).")
+			c.stashedExp += exp - prevExp
+			c.paused = false
+			c.lastSample = &sample{exp, time.Now()}
+			c.startSample = c.lastSample
+		}
 		return
 	}
 
@@ -194,12 +213,26 @@ func (c *Cache) maybeGrabSample() {
 		c.reset()
 		c.lastSample = &sample{exp, time.Now()}
 		c.startSample = c.lastSample
+		c.latestExp = exp
+		c.hasLatest = true
+		c.updateLevel(exp)
 	}
+}
 
-	if c.lastSample.exp >= c.nextLevelExp {
+func (c *Cache) stashSession() {
+	if c.lastSample != nil && c.startSample != nil {
+		c.stashedExp += c.lastSample.exp - c.startSample.exp
+		c.stashedDur += c.lastSample.t.Sub(c.startSample.t)
+	}
+	c.lastSample = nil
+	c.startSample = nil
+}
+
+func (c *Cache) updateLevel(exp int) {
+	if exp >= c.nextLevelExp {
 		for x := c.level + 1; ; x++ {
 			expNeeded := (x*x*x - 6*x*x + 17*x - 12) * 50 / 3
-			if expNeeded > c.lastSample.exp {
+			if expNeeded > exp {
 				c.level = x - 1
 				c.nextLevelExp = expNeeded
 				break
@@ -208,11 +241,17 @@ func (c *Cache) maybeGrabSample() {
 	}
 }
 
-func (c *Cache) reset() {
+func (c *Cache) resetSession() {
 	c.lastSample = nil
 	c.startSample = nil
 	c.stashedExp = 0
 	c.stashedDur = 0
+}
+
+func (c *Cache) reset() {
+	c.resetSession()
+	c.latestExp = 0
+	c.hasLatest = false
 	c.level = 0
 	c.nextLevelExp = 0
 }

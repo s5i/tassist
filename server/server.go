@@ -111,6 +111,7 @@ func New(dataDir, tmpDir string, accStorage *acc.Storage, expCache *exp.Cache, p
 	mux.HandleFunc("/api/hotkeys/detail", s.handleHotkeysDetail)
 	mux.HandleFunc("/api/settings/client-paths", s.handleClientPaths)
 	mux.HandleFunc("/api/settings/startup", s.handleStartupSettings)
+	mux.HandleFunc("/api/settings/hunt", s.handleHuntSettings)
 	mux.HandleFunc("/api/cams/settings", s.handleCamSettings)
 	mux.HandleFunc("/api/cams/status", s.handleCamStatus)
 	mux.HandleFunc("/api/cams/rebuild", s.handleCamRebuild)
@@ -1042,6 +1043,35 @@ func (s *Server) handleStartupSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("Startup settings updated (run_on_startup=%v, open_browser_on_startup=%v).", req.RunOnStartup, req.OpenBrowserOnStartup)
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte("{}"))
+	default:
+		http.Error(w, "GET/POST only", http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *Server) handleHuntSettings(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(struct {
+			AutoUnpauseOnExpIncrease bool `json:"auto_unpause_on_exp_increase"`
+		}{
+			AutoUnpauseOnExpIncrease: s.stStorage.AutoUnpauseOnExpIncrease(),
+		})
+	case http.MethodPost:
+		var req struct {
+			AutoUnpauseOnExpIncrease bool `json:"auto_unpause_on_exp_increase"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := s.stStorage.SetAutoUnpauseOnExpIncrease(req.AutoUnpauseOnExpIncrease); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		log.Printf("Hunt settings updated (auto_unpause_on_exp_increase=%v).", req.AutoUnpauseOnExpIncrease)
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte("{}"))
 	default:

@@ -189,6 +189,7 @@
                         presets</button>
                     <button type="button" class="settings-nav-item" data-settings="client-paths">Client paths</button>
                     <button type="button" class="settings-nav-item" data-settings="cams">CAM search</button>
+                    <button type="button" class="settings-nav-item" data-settings="hunt">Hunt</button>
                     <button type="button" class="settings-nav-item" data-settings="startup">Autostart</button>
                     <button type="button" class="settings-nav-item" data-settings="updater">Updater</button>
                     <button type="button" class="settings-nav-item" data-settings="loot-prices">Loot prices</button>
@@ -226,6 +227,15 @@
                                     <button type="button" class="btn client-paths-save-btn"
                                         id="cams-settings-rebuild">Force rebuild index</button>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="settings-panel-hunt" class="settings-panel">
+                        <div id="hunt-settings-container" class="container" data-help="hunt-settings">
+                            <div class="container-title">Hunt</div>
+                            <div class="startup-setting-row">
+                                <span class="startup-setting-label">Auto-unpause on experience gain</span>
+                                <div id="hunt-auto-unpause-group" class="startup-toggle-group"></div>
                             </div>
                         </div>
                     </div>
@@ -303,15 +313,15 @@
         <section id="help-exp" class="help-section">
             <h2>Sessions</h2>
             <ul>
-                <li><strong></strong>Start</strong> starts a "session" that tracks the experience gained and time
+                <li><strong>Start</strong> starts a "session" that tracks the experience gained and time
                     elapsed.</li>
                 <li><strong>Stop</strong> and <strong>Reset</strong> clear the session stats.</li>
-                <li><strong>Pause</strong> temporarily freezes the session; experience changes and time elapsed while
-                    paused are not counted towards session stats.</li>
+                <li><strong>Pause</strong> freezes session duration and session exp stats. Screenshots keep running so
+                    Level, Experience, and Remaining stay up to date.</li>
             </ul>
             <h2>Exp detection</h2>
             <ul>
-                <li>TAssistant only attempts to detect exp while the session is running.</li>
+                <li>TAssistant only attempts to detect exp while the session is running (including while paused).</li>
                 <li>For exp detection to work, the <strong>Skills</strong> tab needs to be open with the
                     <strong>Experience</strong> line being fully visible.
                 </li>
@@ -326,6 +336,12 @@
                         <li>We repeat this process every second.</li>
                     </ul>
                 </li>
+            </ul>
+        </section>
+        <section id="help-hunt-settings" class="help-section">
+            <ul>
+                <li><strong>Auto-unpause on experience gain</strong> resumes a paused hunt session as soon as an
+                    increase in experience is detected.</li>
             </ul>
         </section>
         <section id="help-accounts" class="help-section">

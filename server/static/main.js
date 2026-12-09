@@ -249,11 +249,8 @@ const exp = {
         document.getElementById('exp-val-session-duration').textContent = exp.fmtDuration(d.session_duration_sec);
         document.getElementById('exp-val-session-rate').textContent = exp.fmtInt(d.session_rate);
 
-        document.querySelectorAll('.exp-value').forEach((x) => {
-            x.classList.remove('exp-value-paused');
-            if (d.paused) {
-                x.classList.add('exp-value-paused');
-            }
+        ['exp-val-session-delta', 'exp-val-session-duration', 'exp-val-session-rate'].forEach((id) => {
+            document.getElementById(id).classList.toggle('exp-value-paused', !!d.paused);
         });
 
         document.getElementById('exp-btn-run').textContent = d.running ? 'Stop' : 'Start';
@@ -261,7 +258,7 @@ const exp = {
         document.getElementById('exp-btn-pause').textContent = d.paused ? 'Unpause' : 'Pause';
         document.getElementById('exp-btn-pause').dataset.action = d.paused ? '/api/exp/unpause' : '/api/exp/pause';
         document.getElementById('exp-btn-reset').dataset.action = '/api/exp/reset';
-        document.getElementById('exp-container').dataset.autorefresh = Number(d.running && !d.paused);
+        document.getElementById('exp-container').dataset.autorefresh = Number(d.running);
     },
     fmtInt: function (x) {
         if (!Number.isInteger(x)) {
@@ -549,6 +546,50 @@ const preset = {
     },
     fmtID: function (id) {
         return String(id).charAt(0).toUpperCase() + String(id).slice(1);
+    },
+};
+
+const huntSettings = {
+    run: function () {
+        huntSettings.initToggleGroup('hunt-auto-unpause-group', 'auto_unpause_on_exp_increase');
+        huntSettings.reload();
+    },
+    initToggleGroup: function (groupId, field) {
+        const groupEl = document.getElementById(groupId);
+        for (const value of [true, false]) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = value ? 'On' : 'Off';
+            btn.classList.add('btn', 'preset-btn', 'startup-toggle-btn');
+            btn.dataset.field = field;
+            btn.dataset.value = String(value);
+            btn.addEventListener('click', huntSettings.hdlSelect);
+            groupEl.appendChild(btn);
+        }
+    },
+    reload: async function () {
+        const resp = await fetch('/api/settings/hunt');
+        if (!resp.ok) return;
+        const d = await resp.json();
+        document.querySelectorAll('#hunt-auto-unpause-group .preset-btn').forEach((btn) => {
+            btn.classList.toggle('preset-active', btn.dataset.value === String(d.auto_unpause_on_exp_increase));
+        });
+    },
+    hdlSelect: async function (ev) {
+        const btn = ev.target.closest('.preset-btn');
+        const value = btn.dataset.value === 'true';
+
+        const r = await fetch('/api/settings/hunt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ auto_unpause_on_exp_increase: value }),
+        });
+        if (r.ok) {
+            huntSettings.reload();
+        } else {
+            toast.msg('Error: ' + await r.text());
+            huntSettings.reload();
+        }
     },
 };
 
@@ -2120,6 +2161,7 @@ tabs.run();
 containerHelp.run();
 settingsNav.run();
 preset.run();
+huntSettings.run();
 startupSettings.run();
 updaterSettings.run();
 clientPaths.run();

@@ -1,5 +1,9 @@
 # Changelog
 
+# v0.0.38 - 2026-12-09
+
+- Hunt: display level/exp/remaining while paused; add an option to auto-unpause on exp gain.
+
 # v0.0.37 - 2026-12-01
 
 - CAM search: minor efficiency improvements.
